@@ -1,0 +1,26 @@
+# Node / Cloudflare Workers
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+
+# Build & Coverage
+dist/
+build/
+coverage/
+*.log
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Ensure Antigravity rules and themes remain tracked
+!.agents/
+!.agents/rules/
+!.agents/rules/**
+!.agents/themes/
+!.agents/themes/**
