@@ -569,6 +569,29 @@ function renderMarkdown404(tenant, pathname) {
 }
 
 /**
+ * Builds a crisp tenant-aware SVG brand monogram (`VH` in `#123563`/`#087a96` for Visit Hotels CR,
+ * `HN` in `#233f35`/`#c7a567` for Hotel Nacaome).
+ *
+ * @param {typeof TENANTS.visithotelscr | typeof TENANTS.hotelnacaome} tenant
+ */
+export function buildFaviconSvg(tenant) {
+  const isNacaome = tenant.id === "hotelnacaome";
+  const monogram = isNacaome ? "HN" : "VH";
+  const primary = tenant.palette.primary;
+  const accent = tenant.palette.accent;
+  const textFill = isNacaome ? "#f7f6f0" : "#ffffff";
+  const fontFamily = isNacaome ? "system-ui, -apple-system, sans-serif" : "Georgia, serif";
+
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="${tenant.name}">`,
+    `  <rect width="64" height="64" rx="16" fill="${primary}"/>`,
+    `  <rect x="4" y="4" width="56" height="56" rx="13" fill="none" stroke="${accent}" stroke-width="2.5"/>`,
+    `  <text x="32" y="40" text-anchor="middle" font-family='${fontFamily}' font-size="24" font-weight="700" letter-spacing="1" fill="${textFill}">${monogram}</text>`,
+    "</svg>",
+  ].join("\n");
+}
+
+/**
  * Renders a lightweight, accessible, brand-authentic standalone HTML page when no upstream Vinext origin
  * binding is supplied (so the Worker is 100% runnable standalone and testable end-to-end).
  *
@@ -594,6 +617,7 @@ function renderStandaloneHtml(tenant, routeKey, locale) {
     '  <meta name="viewport" content="width=device-width, initial-scale=1" />',
     `  <title>${tenant.name} — ${tenant.tagline}</title>`,
     `  <meta name="description" content="${tenant.tagline}" />`,
+    '  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
     `  <link rel="canonical" href="${tenant.origin}${routeKey}" />`,
     '  <link rel="llms-txt" href="/llms.txt" />',
     `  <style>body{margin:0;font-family:${tenant.typography};background:${bgGradient};color:#ffffff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}main{max-width:760px;background:rgba(0,0,0,0.28);border:2px solid ${tenant.palette.accent};border-radius:16px;padding:2.5rem}h1{margin-top:0;color:${isNacaome ? tenant.palette.accent : "#ffffff"}}.badge{display:inline-block;background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};padding:0.35rem 0.85rem;border-radius:999px;font-weight:700;font-size:0.85rem}</style>`,
@@ -782,6 +806,16 @@ export default {
         });
         applyStandardHeaders(headers, tenant);
         return new Response(buildLlmsTxt(tenant), { status: 200, headers });
+      }
+
+      // 3b. Tenant-aware /favicon.svg & /favicon.ico (VH for visithotelscr.com, HN for hotelnacaome.com)
+      if (pathname === "/favicon.svg" || pathname === "/favicon.ico") {
+        const headers = new Headers({
+          "content-type": "image/svg+xml; charset=utf-8",
+          "cache-control": "public, max-age=86400",
+        });
+        applyStandardHeaders(headers, tenant);
+        return new Response(buildFaviconSvg(tenant), { status: 200, headers });
       }
 
       // 4. Direct-Booking HMAC-SHA256 Webhook -> %PDF-1.4 Voucher
