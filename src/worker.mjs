@@ -599,6 +599,18 @@ export function buildFaviconSvg(tenant) {
  * @param {string} routeKey
  * @param {string} locale
  */
+export function buildNavHtml(tenant) {
+  const labels = {
+    "/": "Inicio", "/rooms": "Habitaciones", "/amenities": "Servicios", "/blue-zone": "Zona Azul",
+    "/reservations": "Reservar", "/hotels": "Hoteles", "/regions": "Regiones",
+    "/direct-booking": "Reserva directa", "/faq": "Preguntas",
+  };
+  const cta = tenant.id === "hotelnacaome" ? "/reservations" : "/direct-booking";
+  const links = tenant.routes.filter((r) => r !== cta)
+    .map((r) => `<li><a href="${r}">${labels[r] || r}</a></li>`).join("");
+  return `<nav aria-label="Principal"><ul>${links}</ul><a class="cta" href="${cta}">Reservar directo · 0% comisión</a></nav>`;
+}
+
 function renderStandaloneHtml(tenant, routeKey, locale) {
   const isNacaome = tenant.id === "hotelnacaome";
   const bgGradient = isNacaome
@@ -620,10 +632,11 @@ function renderStandaloneHtml(tenant, routeKey, locale) {
     '  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
     `  <link rel="canonical" href="${tenant.origin}${routeKey}" />`,
     '  <link rel="llms-txt" href="/llms.txt" />',
-    `  <style>body{margin:0;font-family:${tenant.typography};background:${bgGradient};color:#ffffff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}main{max-width:760px;background:rgba(0,0,0,0.28);border:2px solid ${tenant.palette.accent};border-radius:16px;padding:2.5rem}h1{margin-top:0;color:${isNacaome ? tenant.palette.accent : "#ffffff"}}.badge{display:inline-block;background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};padding:0.35rem 0.85rem;border-radius:999px;font-weight:700;font-size:0.85rem}</style>`,
+    `  <style>body{margin:0;font-family:${tenant.typography};background:${bgGradient};color:#ffffff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}main{max-width:760px;background:rgba(0,0,0,0.28);border:2px solid ${tenant.palette.accent};border-radius:16px;padding:2.5rem}h1{margin-top:0;color:${isNacaome ? tenant.palette.accent : "#ffffff"}}nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:1.5rem}nav ul{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;margin:0;padding:0}nav a{color:#ffffff;text-decoration:underline;padding:0.5rem 0.25rem;display:inline-block}nav a:focus-visible{outline:3px solid ${tenant.palette.accent};outline-offset:2px}nav a.cta{background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};font-weight:700;text-decoration:none;padding:0.6rem 1.1rem;border-radius:999px}.badge{display:inline-block;background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};padding:0.35rem 0.85rem;border-radius:999px;font-weight:700;font-size:0.85rem}</style>`,
     "</head>",
     "<body>",
     "  <main>",
+    `    ${buildNavHtml(tenant)}`,
     `    <span class="badge">0% OTA Commission · ES / EN / FR / PT / DE</span>`,
     `    <h1>${tenant.name}</h1>`,
     `    ${bodyCopy}`,
