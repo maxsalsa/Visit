@@ -401,3 +401,13 @@ test("Antigravity governance artifacts exist and are valid JSON/Markdown", () =>
   assert.equal(theme.brands.hotelnacaome.primary, "#233f35");
   assert.equal(theme.brands.visithotelscr.primary, "#123563");
 });
+
+import { buildNavHtml } from "../src/worker.mjs";
+test("Nav has visible text labels and a booking CTA for both tenants", () => {
+  for (const url of ["https://hotelnacaome.com/", "https://visithotelscr.com/"]) {
+    const html = buildNavHtml(resolveTenant(url));
+    assert.match(html, /<nav aria-label="Principal">/);
+    assert.match(html, /class="cta" href="\/(reservations|direct-booking)">Reservar/);
+    for (const m of html.matchAll(/<a [^>]*>([^<]*)<\/a>/g)) assert.ok(/\p{L}{3}/u.test(m[1]));
+  }
+});
