@@ -17,7 +17,10 @@ import {
   normalizeGeminiModel,
   normalizeLocale,
 } from "./gemini-concierge.mjs";
-import { handleDirectBookingWebhook } from "./direct-booking-receipt.mjs";
+import { handleDirectBookingWebhook, generateReservationVoucherPdf } from "./direct-booking-receipt.mjs";
+import { ui, buildNavHtml, renderPageBody, renderRouteMarkdown, resolveRequestLocale, ROUTES_BY_TENANT } from "./site.mjs";
+
+export { buildNavHtml };
 
 export const TENANTS = Object.freeze({
   visithotelscr: Object.freeze({
@@ -33,7 +36,7 @@ export const TENANTS = Object.freeze({
     }),
     typography: 'Georgia, "Times New Roman", serif',
     locales: SUPPORTED_LOCALES,
-    routes: Object.freeze(["/", "/hotels", "/regions", "/direct-booking", "/faq"]),
+    routes: ROUTES_BY_TENANT.visithotelscr,
   }),
   hotelnacaome: Object.freeze({
     id: "hotelnacaome",
@@ -54,7 +57,7 @@ export const TENANTS = Object.freeze({
     }),
     firebaseAuthDomain: "hotel-nacaome-acceso.firebaseapp.com",
     locales: SUPPORTED_LOCALES,
-    routes: Object.freeze(["/", "/rooms", "/amenities", "/blue-zone", "/reservations"]),
+    routes: ROUTES_BY_TENANT.hotelnacaome,
   }),
 });
 
@@ -473,13 +476,15 @@ function parseNormalizedRoute(pathname) {
   }
 
   let locale = "es";
+  let hadPrefix = false;
   let routeKey = clean;
   const segments = clean.split("/").filter(Boolean);
   if (segments.length > 0 && SUPPORTED_LOCALES.includes(segments[0].toLowerCase())) {
     locale = segments[0].toLowerCase();
+    hadPrefix = true;
     routeKey = `/${segments.slice(1).join("/")}`;
   }
-  return { hadMdSuffix, locale, routeKey };
+  return { hadMdSuffix, locale, routeKey, hadPrefix };
 }
 
 /**
@@ -545,7 +550,7 @@ function renderTenantMarkdown(tenant, routeKey, locale) {
           "- **Full Agent Guide:** [llms.txt](https://visithotelscr.com/llms.txt)",
           "",
         ];
-  return header.join("\n");
+  return header.join("\n") + "\n" + renderRouteMarkdown(tenant, routeKey, locale);
 }
 
 /**
@@ -599,18 +604,6 @@ export function buildFaviconSvg(tenant) {
  * @param {string} routeKey
  * @param {string} locale
  */
-export function buildNavHtml(tenant) {
-  const labels = {
-    "/": "Inicio", "/rooms": "Habitaciones", "/amenities": "Servicios", "/blue-zone": "Zona Azul",
-    "/reservations": "Reservar", "/hotels": "Hoteles", "/regions": "Regiones",
-    "/direct-booking": "Reserva directa", "/faq": "Preguntas",
-  };
-  const cta = tenant.id === "hotelnacaome" ? "/reservations" : "/direct-booking";
-  const links = tenant.routes.filter((r) => r !== cta)
-    .map((r) => `<li><a href="${r}">${labels[r] || r}</a></li>`).join("");
-  return `<nav aria-label="Principal"><ul>${links}</ul><a class="cta" href="${cta}">Reservar directo · 0% comisión</a></nav>`;
-}
-
 function renderStandaloneHtml(tenant, routeKey, locale) {
   const isNacaome = tenant.id === "hotelnacaome";
   const bgGradient = isNacaome
@@ -632,14 +625,15 @@ function renderStandaloneHtml(tenant, routeKey, locale) {
     '  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
     `  <link rel="canonical" href="${tenant.origin}${routeKey}" />`,
     '  <link rel="llms-txt" href="/llms.txt" />',
-    `  <style>body{margin:0;font-family:${tenant.typography};background:${bgGradient};color:#ffffff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}main{max-width:760px;background:rgba(0,0,0,0.28);border:2px solid ${tenant.palette.accent};border-radius:16px;padding:2.5rem}h1{margin-top:0;color:${isNacaome ? tenant.palette.accent : "#ffffff"}}nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:1.5rem}nav ul{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;margin:0;padding:0}nav a{color:#ffffff;text-decoration:underline;padding:0.5rem 0.25rem;display:inline-block}nav a:focus-visible{outline:3px solid ${tenant.palette.accent};outline-offset:2px}nav a.cta{background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};font-weight:700;text-decoration:none;padding:0.6rem 1.1rem;border-radius:999px}.badge{display:inline-block;background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};padding:0.35rem 0.85rem;border-radius:999px;font-weight:700;font-size:0.85rem}</style>`,
+    `  <style>body{margin:0;font-family:${tenant.typography};background:${bgGradient};color:#ffffff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}main{max-width:760px;background:rgba(0,0,0,0.28);border:2px solid ${tenant.palette.accent};border-radius:16px;padding:2.5rem}h1{margin-top:0;color:${isNacaome ? tenant.palette.accent : "#ffffff"}}.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:#fff;color:#000;padding:.5rem}input,button{font:inherit;padding:.5rem;margin:.25rem 0 .75rem;display:block;min-width:12rem}label{display:block;font-weight:600}.cta.alt{background:#fff;color:#162822}nav.langs{margin-top:-1rem}nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:1.5rem}nav ul{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;margin:0;padding:0}nav a{color:#ffffff;text-decoration:underline;padding:0.5rem 0.25rem;display:inline-block}nav a:focus-visible{outline:3px solid ${tenant.palette.accent};outline-offset:2px}nav a.cta{background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};font-weight:700;text-decoration:none;padding:0.6rem 1.1rem;border-radius:999px}.badge{display:inline-block;background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};padding:0.35rem 0.85rem;border-radius:999px;font-weight:700;font-size:0.85rem}</style>`,
     "</head>",
     "<body>",
+    `  <a class=\"skip\" href=\"#main\">${ui(locale).skip}</a>`,
     "  <main>",
-    `    ${buildNavHtml(tenant)}`,
+    `    ${buildNavHtml(tenant, locale, routeKey)}`,
     `    <span class="badge">0% OTA Commission · ES / EN / FR / PT / DE</span>`,
-    `    <h1>${tenant.name}</h1>`,
-    `    ${bodyCopy}`,
+    `    <div id="main">${renderPageBody(tenant, routeKey, locale)}</div>`,
+    routeKey === "/" ? `    ${bodyCopy}` : "",
     "  </main>",
     "</body>",
     "</html>",
@@ -867,6 +861,31 @@ export default {
         return new Response(JSON.stringify(result), { status: 200, headers });
       }
 
+      // 5b. Instant %PDF-1.4 pre-voucher (browser download)
+      if (pathname === "/api/pre-voucher" && request.method === "GET") {
+        const q = url.searchParams;
+        const clean = (v, d) => String(v ?? d).replace(/[^\w\-:. ]/g, "").slice(0, 40) || d;
+        const pdf = generateReservationVoucherPdf({
+          tenant: tenant.domain,
+          reservationId: "PRE-" + clean(q.get("checkIn"), "TBD"),
+          transactionId: "PRE-VOUCHER",
+          guestName: "Pre-voucher (pending confirmation)",
+          checkIn: clean(q.get("checkIn"), "TBD"),
+          checkOut: clean(q.get("checkOut"), "TBD"),
+          rooms: Math.min(16, Math.max(1, Number(q.get("rooms")) || 1)),
+          guests: Math.min(60, Math.max(1, Number(q.get("guests")) || 2)),
+          amount: 0,
+          paymentMethod: "PENDING",
+        });
+        const headers = new Headers({
+          "content-type": "application/pdf",
+          "content-disposition": `attachment; filename="pre-voucher-${tenant.id}.pdf"`,
+          "cache-control": "no-store",
+        });
+        applyStandardHeaders(headers, tenant);
+        return new Response(pdf, { status: 200, headers });
+      }
+
       // 6. Health & Agentic Status endpoint
       if (pathname === "/api/health" && request.method === "GET") {
         const headers = new Headers({
@@ -900,13 +919,16 @@ export default {
       }
 
       // 8. Content Negotiation (`Accept: text/markdown` or `.md` suffix)
-      const { hadMdSuffix, locale, routeKey } = parseNormalizedRoute(pathname);
+      const parsed = parseNormalizedRoute(pathname);
+      const { hadMdSuffix, routeKey } = parsed;
+      const locale = resolveRequestLocale(request, parsed.locale, parsed.hadPrefix);
       const isKnownRoute = tenant.routes.includes(routeKey);
 
       if (prefersMarkdown(request, hadMdSuffix)) {
         const headers = new Headers({
           "content-type": "text/markdown; charset=utf-8",
           "cache-control": isKnownRoute ? "public, max-age=600" : "no-store",
+          "Content-Language": locale,
           Link: '</llms.txt>; rel="llms-txt"',
         });
         applyStandardHeaders(headers, tenant);

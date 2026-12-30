@@ -408,6 +408,56 @@ test("Nav has visible text labels and a booking CTA for both tenants", () => {
     const html = buildNavHtml(resolveTenant(url));
     assert.match(html, /<nav aria-label="Principal">/);
     assert.match(html, /class="cta" href="\/(reservations|direct-booking)">Reservar/);
-    for (const m of html.matchAll(/<a [^>]*>([^<]*)<\/a>/g)) assert.ok(/\p{L}{3}/u.test(m[1]));
+    for (const m of html.split('class="langs"')[0].matchAll(/<a [^>]*>([^<]*)<\/a>/g)) assert.ok(/\p{L}{3}/u.test(m[1]));
   }
+});
+
+const H = { "visithotelscr.com": ["/", "/hotels", "/regions", "/direct-booking", "/agencies", "/faq"],
+  "hotelnacaome.com": ["/", "/rooms", "/amenities", "/blue-zone", "/reservations", "/agencies"] };
+const get = (host, p, headers = {}) => worker.fetch(new Request(`https://${host}${p}`, { headers }), {});
+
+test("Every subroute renders SSR HTML with nav, switcher and is in sitemap", async () => {
+  for (const [host, routes] of Object.entries(H)) {
+    const sm = await (await get(host, "/sitemap.xml")).text();
+    for (const r of routes) {
+      const res = await get(host, r);
+      assert.equal(res.status, 200, `${host}${r}`);
+      const html = await res.text();
+      assert.match(html, /<h1>/);
+      assert.match(html, /class="langs"/);
+      for (const l of ["ES", "EN", "FR", "PT", "DE"]) assert.ok(html.includes(`>${l}</a>`));
+      assert.ok(sm.includes(`https://${host}${r === "/" ? "" : r}`), `sitemap ${r}`);
+    }
+  }
+});
+
+test("Locale: path prefix, ?lang= and Accept-Language all localize HTML and Markdown", async () => {
+  const fr = await (await get("hotelnacaome.com", "/rooms?lang=fr")).text();
+  assert.match(fr, /<html lang="fr">/);
+  assert.match(fr, /Chambres/);
+  const de = await (await get("hotelnacaome.com", "/rooms", { "accept-language": "de-DE,de;q=0.9,en;q=0.5" })).text();
+  assert.match(de, /<html lang="de">/);
+  const pt = await (await get("visithotelscr.com", "/pt/hotels")).text();
+  assert.match(pt, /Hotéis/);
+  const md = await get("hotelnacaome.com", "/rooms", { accept: "text/markdown", "accept-language": "en" });
+  assert.match(md.headers.get("content-type"), /markdown/);
+  assert.match(await md.text(), /16 air-conditioned rooms in Mansión de Nicoya/);
+  const mdEs = await (await get("hotelnacaome.com", "/rooms.md")).text();
+  assert.match(mdEs, /16 habitaciones con aire acondicionado/);
+});
+
+test("Reservations page has calculator, B2B block on /agencies, and pre-voucher is %PDF-1.4", async () => {
+  const r = await (await get("hotelnacaome.com", "/reservations")).text();
+  assert.match(r, /id="calc"/);
+  assert.match(r, /\/api\/pre-voucher/);
+  const a = await (await get("visithotelscr.com", "/agencies")).text();
+  assert.match(a, /ACOT/);
+  const f = await (await get("visithotelscr.com", "/direct-booking")).text();
+  assert.match(f, /0% comisión/);
+  const pdf = await get("hotelnacaome.com", "/api/pre-voucher?checkIn=2027-01-10&checkOut=2027-01-12&rooms=2&guests=4");
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  const buf = Buffer.from(await pdf.arrayBuffer());
+  assert.equal(buf.subarray(0, 8).toString(), "%PDF-1.4");
+  assert.match(buf.toString("latin1"), /%%EOF\s*$/);
 });
