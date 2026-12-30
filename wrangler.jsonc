@@ -1,0 +1,48 @@
+{
+  // Cloudflare Workers / Vinext Edge Gateway Configuration — Visit Hotels CR & Hotel Nacaome
+  // $0/month zero-dependency hospitality edge layer by BDS <devs> / GICM
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "visit-hotels-nacaome-edge",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "vars": {
+    "DEFAULT_TENANT": "visithotelscr.com",
+    "GEMINI_MODEL": "gemini-helium",
+    "SUPPORTED_LOCALES": "es,en,fr,pt,de"
+  },
+  // Secrets configured via `wrangler secret put` (never committed):
+  // - GEMINI_API_KEY
+  // - BOOKING_WEBHOOK_SECRET
+  "routes": [
+    {
+      "pattern": "visithotelscr.com/*",
+      "zone_name": "visithotelscr.com"
+    },
+    {
+      "pattern": "www.visithotelscr.com/*",
+      "zone_name": "visithotelscr.com"
+    },
+    {
+      "pattern": "hotelnacaome.com/*",
+      "zone_name": "hotelnacaome.com"
+    },
+    {
+      "pattern": "www.hotelnacaome.com/*",
+      "zone_name": "hotelnacaome.com"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "@bds-devs/visit-hotels-edge-gateway",
+  "version": "1.0.0",
+  "description": "$0 Zero-Dependency Cloudflare Workers / Vinext Edge Gateway, AI-Agent Content Negotiation (is-agentic 95+), Gemini Helium Concierge & Direct-Booking PDF Kit for Visit Hotels CR & Hotel Nacaome",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "author": "Max Salazar Sánchez — BDS <devs> / GICM",
+  "main": "./src/worker.mjs",
+  "exports": {
+    ".": "./src/worker.mjs",
+    "./worker": "./src/worker.mjs",
+    "./concierge": "./src/gemini-concierge.mjs",
+    "./receipt": "./src/direct-booking-receipt.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

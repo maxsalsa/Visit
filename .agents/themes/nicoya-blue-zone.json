@@ -1,0 +1,54 @@
+{
+  "$schema": "https://antigravity.google/schemas/theme-v1.json",
+  "name": "Nicoya Blue Zone & Costa Rica Ocean",
+  "id": "nicoya-blue-zone",
+  "version": "1.0.0",
+  "author": "Max Salazar Sánchez — BDS <devs> / GICM",
+  "description": "Google Antigravity /theme preset uniting Hotel Nacaome's Mansión de Nicoya Forest & Sand (#233f35 / #c7a567) with Visit Hotels CR's Ocean Teal (#123563 -> #087a96).",
+  "type": "dark",
+  "brands": {
+    "hotelnacaome": {
+      "domain": "https://hotelnacaome.com",
+      "primary": "#233f35",
+      "accent": "#c7a567",
+      "firebaseAuthDomain": "hotel-nacaome-acceso.firebaseapp.com"
+    },
+    "visithotelscr": {
+      "domain": "https://visithotelscr.com",
+      "primary": "#123563",
+      "accent": "#087a96",
+      "typography": "Georgia, 'Times New Roman', serif"
+    }
+  },
+  "ai": {
+    "provider": "gemini",
+    "endpoint": "https://generativelanguage.googleapis.com/v1/interactions",
+    "defaultModel": "gemini-helium",
+    "store": false,
+    "tools": []
+  },
+  "colors": {
+    "editor.background": "#162822",
+    "editor.foreground": "#f4efe4",
+    "activityBar.background": "#101e19",
+    "activityBar.foreground": "#c7a567",
+    "sideBar.background": "#1b3129",
+    "sideBar.foreground": "#e7e0d0",
+    "statusBar.background": "#123563",
+    "statusBar.foreground": "#ffffff",
+    "titleBar.activeBackground": "#233f35",
+    "titleBar.activeForeground": "#f4efe4",
+    "button.background": "#c7a567",
+    "button.foreground": "#162822",
+    "button.secondaryBackground": "#087a96",
+    "button.secondaryForeground": "#ffffff",
+    "focusBorder": "#c7a567",
+    "textLink.foreground": "#39b5d1",
+    "terminal.background": "#12211c",
+    "terminal.foreground": "#f4efe4",
+    "terminal.ansiGreen": "#5ec49e",
+    "terminal.ansiYellow": "#c7a567",
+    "terminal.ansiBlue": "#123563",
+    "terminal.ansiCyan": "#087a96"
+  }
+}
