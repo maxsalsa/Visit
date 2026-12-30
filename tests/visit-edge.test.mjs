@@ -85,6 +85,30 @@ test("Multi-tenant /llms.txt and /.well-known/llms.txt reflect exact brand ident
   assert.match(nacaomeMd, /#c7a567/);
 });
 
+test("Multi-tenant /favicon.svg and /favicon.ico serve 200 image/svg+xml brand monograms (VH for Visit Hotels CR, HN for Hotel Nacaome)", async () => {
+  for (const iconPath of ["/favicon.svg", "/favicon.ico"]) {
+    const visitIconRes = await worker.fetch(new Request(`https://visithotelscr.com${iconPath}`));
+    assert.equal(visitIconRes.status, 200, `visithotelscr.com${iconPath} should return 200`);
+    assert.match(visitIconRes.headers.get("content-type") ?? "", /image\/svg\+xml/i);
+    assert.equal(visitIconRes.headers.get("x-content-type-options"), "nosniff");
+    const visitSvg = await visitIconRes.text();
+    assert.match(visitSvg, /^<svg[\s>]/);
+    assert.match(visitSvg, />VH</);
+    assert.match(visitSvg, /#123563/i);
+    assert.match(visitSvg, /#087a96/i);
+
+    const nacaomeIconRes = await worker.fetch(new Request(`https://hotelnacaome.com${iconPath}`));
+    assert.equal(nacaomeIconRes.status, 200, `hotelnacaome.com${iconPath} should return 200`);
+    assert.match(nacaomeIconRes.headers.get("content-type") ?? "", /image\/svg\+xml/i);
+    assert.equal(nacaomeIconRes.headers.get("x-content-type-options"), "nosniff");
+    const nacaomeSvg = await nacaomeIconRes.text();
+    assert.match(nacaomeSvg, /^<svg[\s>]/);
+    assert.match(nacaomeSvg, />HN</);
+    assert.match(nacaomeSvg, /#233f35/i);
+    assert.match(nacaomeSvg, /#c7a567/i);
+  }
+});
+
 test("is-agentic 95+ Content Negotiation: Accept: text/markdown, .md suffix, Vary: Accept, and Markdown 404", async () => {
   // 1. Accept: text/markdown on root
   const mdRes = await worker.fetch(
