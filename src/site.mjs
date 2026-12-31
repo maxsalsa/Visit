@@ -4,6 +4,8 @@
  * stay calculator (client JS) and pre-voucher download link.
  */
 
+import { BDS_TURNSTILE_SITEKEY } from "./turnstile.mjs";
+
 export const LANGS = Object.freeze(["es", "en", "fr", "pt", "de"]);
 export const LANG_NAMES = Object.freeze({ es: "Español", en: "English", fr: "Français", pt: "Português", de: "Deutsch" });
 
@@ -156,6 +158,7 @@ function calculatorHtml(tenant, locale) {
 ${f("checkin", t.checkin, 'type="date" required')}${f("checkout", t.checkout, 'type="date" required')}
 ${f("rooms", t.rooms, 'type="number" min="1" max="16" value="1"')}${f("guests", t.guests, 'type="number" min="1" max="60" value="2"')}
 ${f("rate", t.rate, 'type="number" min="0" step="1" value="0"')}${f("ota", t.ota, 'type="number" min="0" max="40" value="15"')}
+<div class="cf-turnstile" data-sitekey="${BDS_TURNSTILE_SITEKEY}" data-action="hotel_reservation" data-theme="dark"></div>
 </form>
 <p role="status" aria-live="polite">${esc(t.nights)}: <strong id="out-nights">0</strong> · ${esc(t.saved)}: <strong id="out-saved">0.00</strong></p>
 <p><a class="cta" id="pdf" href="/api/pre-voucher">${esc(t.pdf)}</a> <a class="cta alt" id="wa" href="https://wa.me/">${esc(t.wa)}</a></p>
@@ -171,7 +174,7 @@ function b2bHtml(locale) {
 function sumarFormHtml(locale) {
   const t = ui(locale);
   return `<section aria-labelledby="sum-h"><h2 id="sum-h">${esc(t.sumar)}</h2>
-<form method="post" action="/api/webhooks/direct-booking"><label for="hn">${esc(t.name)}</label><input id="hn" name="hotel" required /><label for="hc">${esc(t.contact)}</label><input id="hc" name="contact" required /><button type="submit">${esc(t.send)}</button></form></section>`;
+<form method="post" action="/api/hotel-onboarding"><label for="hn">${esc(t.name)}</label><input id="hn" name="hotel" required /><label for="hc">${esc(t.contact)}</label><input id="hc" name="contact" required /><div class="cf-turnstile" data-sitekey="${BDS_TURNSTILE_SITEKEY}" data-action="hotel_onboarding" data-theme="dark"></div><button type="submit">${esc(t.send)}</button></form></section>`;
 }
 
 export function renderPageBody(tenant, routeKey, locale) {

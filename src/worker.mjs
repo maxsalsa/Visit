@@ -19,8 +19,9 @@ import {
 } from "./gemini-concierge.mjs";
 import { handleDirectBookingWebhook, generateReservationVoucherPdf } from "./direct-booking-receipt.mjs";
 import { ui, buildNavHtml, renderPageBody, renderRouteMarkdown, resolveRequestLocale, ROUTES_BY_TENANT } from "./site.mjs";
+import { BDS_TURNSTILE_SITEKEY, TURNSTILE_SCRIPT_URL, verifyTurnstileToken } from "./turnstile.mjs";
 
-export { buildNavHtml };
+export { buildNavHtml, BDS_TURNSTILE_SITEKEY, verifyTurnstileToken };
 
 export const TENANTS = Object.freeze({
   visithotelscr: Object.freeze({
@@ -132,27 +133,29 @@ export function buildSecurityHeaders(tenant) {
     ? [
         "'self'",
         "https://hotelnacaome.com",
+        "https://challenges.cloudflare.com",
         "https://hotel-nacaome-acceso.firebaseapp.com",
         "https://*.firebaseio.com",
         "https://*.googleapis.com",
         "https://identitytoolkit.googleapis.com",
         "https://securetoken.googleapis.com",
       ].join(" ")
-    : ["'self'", "https://visithotelscr.com", "https://hotelnacaome.com"].join(
+    : ["'self'", "https://visithotelscr.com", "https://hotelnacaome.com", "https://challenges.cloudflare.com"].join(
         " ",
       );
 
   const frameSrc = isNacaome
     ? [
         "'self'",
+        "https://challenges.cloudflare.com",
         "https://hotel-nacaome-acceso.firebaseapp.com",
         "https://www.google.com",
       ].join(" ")
-    : "'none'";
+    : "https://challenges.cloudflare.com";
 
   const scriptSrc = isNacaome
-    ? "'self' 'unsafe-inline' https://apis.google.com https://www.gstatic.com"
-    : "'self' 'unsafe-inline'";
+    ? "'self' 'unsafe-inline' https://challenges.cloudflare.com https://apis.google.com https://www.gstatic.com"
+    : "'self' 'unsafe-inline' https://challenges.cloudflare.com";
 
   const csp = [
     "default-src 'self'",
@@ -625,6 +628,9 @@ function renderStandaloneHtml(tenant, routeKey, locale) {
     '  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />',
     `  <link rel="canonical" href="${tenant.origin}${routeKey}" />`,
     '  <link rel="llms-txt" href="/llms.txt" />',
+    routeKey === "/direct-booking" || routeKey === "/reservations" || (isNacaome && routeKey === "/")
+      ? `  <script src="${TURNSTILE_SCRIPT_URL}" async defer></script>`
+      : "",
     `  <style>body{margin:0;font-family:${tenant.typography};background:${bgGradient};color:#ffffff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:2rem}main{max-width:760px;background:rgba(0,0,0,0.28);border:2px solid ${tenant.palette.accent};border-radius:16px;padding:2.5rem}h1{margin-top:0;color:${isNacaome ? tenant.palette.accent : "#ffffff"}}.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:#fff;color:#000;padding:.5rem}input,button{font:inherit;padding:.5rem;margin:.25rem 0 .75rem;display:block;min-width:12rem}label{display:block;font-weight:600}.cta.alt{background:#fff;color:#162822}nav.langs{margin-top:-1rem}nav{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:1.5rem}nav ul{display:flex;flex-wrap:wrap;gap:1rem;list-style:none;margin:0;padding:0}nav a{color:#ffffff;text-decoration:underline;padding:0.5rem 0.25rem;display:inline-block}nav a:focus-visible{outline:3px solid ${tenant.palette.accent};outline-offset:2px}nav a.cta{background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};font-weight:700;text-decoration:none;padding:0.6rem 1.1rem;border-radius:999px}.badge{display:inline-block;background:${tenant.palette.accent};color:${isNacaome ? "#162822" : "#ffffff"};padding:0.35rem 0.85rem;border-radius:999px;font-weight:700;font-size:0.85rem}</style>`,
     "</head>",
     "<body>",
@@ -833,6 +839,59 @@ export default {
         return new Response(res.body, { status: res.status, headers });
       }
 
+      // 4b. Public Hotel 0% Commission Onboarding Form protected by Cloudflare Turnstile
+      if (pathname === "/api/hotel-onboarding" && request.method === "POST") {
+        const ct = (request.headers.get("content-type") || "").toLowerCase();
+        let hotel = "";
+        let contact = "";
+        let tsToken = "";
+        if (ct.includes("application/json")) {
+          const j = await request.json().catch(() => ({}));
+          hotel = String(j.hotel ?? "").trim();
+          contact = String(j.contact ?? "").trim();
+          tsToken = String(j["cf-turnstile-response"] ?? j.turnstileToken ?? "").trim();
+        } else {
+          const fd = await request.formData().catch(() => null);
+          hotel = String(fd?.get("hotel") ?? "").trim();
+          contact = String(fd?.get("contact") ?? "").trim();
+          tsToken = String(fd?.get("cf-turnstile-response") ?? "").trim();
+        }
+        const headers = new Headers({
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        applyStandardHeaders(headers, tenant);
+        if (!hotel || !contact) {
+          return new Response(
+            JSON.stringify({ ok: false, error: "missing_hotel_or_contact" }),
+            { status: 400, headers },
+          );
+        }
+        const verifyRes = await verifyTurnstileToken({
+          token: tsToken,
+          secret: env?.TURNSTILE_SECRET || "",
+          expectedAction: "hotel_onboarding",
+          remoteIp: request.headers.get("CF-Connecting-IP") || "",
+          fetchImpl: env?.TURNSTILE_FETCH || fetch,
+        });
+        if (!verifyRes.ok) {
+          return new Response(
+            JSON.stringify({ ok: false, error: "turnstile_rejected", reason: verifyRes.reason }),
+            { status: verifyRes.status, headers },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            tenant: tenant.domain,
+            commissionPct: 0,
+            hotel: hotel.slice(0, 120),
+            turnstileVerified: true,
+          }),
+          { status: 200, headers },
+        );
+      }
+
       // 5. Native Gemini Interactions API (v1) Multilingual Concierge (`gemini-helium`)
       if (pathname === "/api/concierge" && request.method === "POST") {
         let body = {};
@@ -845,6 +904,27 @@ export default {
             { error: "Invalid JSON body" },
             { status: 400, headers: errHeaders },
           );
+        }
+        if (env?.TURNSTILE_SECRET) {
+          const tsToken = String(body["cf-turnstile-response"] ?? body.turnstileToken ?? "").trim();
+          const verifyRes = await verifyTurnstileToken({
+            token: tsToken,
+            secret: env.TURNSTILE_SECRET,
+            expectedAction: body.turnstileAction || undefined,
+            remoteIp: request.headers.get("CF-Connecting-IP") || "",
+            fetchImpl: env?.TURNSTILE_FETCH || fetch,
+          });
+          if (!verifyRes.ok) {
+            const rejHeaders = new Headers({
+              "content-type": "application/json; charset=utf-8",
+              "cache-control": "no-store",
+            });
+            applyStandardHeaders(rejHeaders, tenant);
+            return new Response(
+              JSON.stringify({ error: "turnstile_rejected", reason: verifyRes.reason }),
+              { status: 403, headers: rejHeaders },
+            );
+          }
         }
         const result = await askConcierge({
           tenantId: tenant.id,
@@ -900,6 +980,8 @@ export default {
             geminiModel: normalizeGeminiModel(env?.GEMINI_MODEL),
             locales: SUPPORTED_LOCALES,
             commissionPct: 0,
+            turnstileSitekey: BDS_TURNSTILE_SITEKEY,
+            turnstileEnforced: Boolean(env?.TURNSTILE_SECRET),
           }),
           { status: 200, headers },
         );
